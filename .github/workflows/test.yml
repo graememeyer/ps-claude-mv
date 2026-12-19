@@ -3,6 +3,8 @@ name: Tests
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '0 6 1 * *'   # 06:00 UTC on the 1st of each month: catches runner and PowerShell changes
   workflow_dispatch:
 
 jobs:

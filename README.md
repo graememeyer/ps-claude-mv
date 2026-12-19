@@ -76,4 +76,15 @@ Install-Module Pester -Scope CurrentUser   # Pester 5 or later
 Invoke-Pester ./tests
 ```
 
-The tests build a fake `~/.claude` in a temp folder, so your real one is never touched. They run on Windows, macOS and Linux. `.github/workflows/test.yml` runs them on all three on every push and pull request.
+The tests build a fake `~/.claude` in a temp folder, so your real one is never touched. They run on Windows, macOS and Linux. `.github/workflows/test.yml` runs them on all three on every push and pull request, and monthly.
+
+### End-to-end test
+
+`tests/e2e.ps1` uses the real Claude Code CLI. It starts a session and tells Claude a secret word, moves the project, then continues the session from the new folder and checks Claude still knows the word. It uses a throwaway `CLAUDE_CONFIG_DIR`, and the latest Haiku model by default.
+
+```powershell
+$env:CLAUDE_CODE_OAUTH_TOKEN = '...'   # from `claude setup-token`, or set ANTHROPIC_API_KEY instead
+./tests/e2e.ps1
+```
+
+`.github/workflows/e2e.yml` runs it on all three OSes on pushes to `main` that change the module, monthly, and on demand. It needs a `CLAUDE_CODE_OAUTH_TOKEN` repository secret and never runs on pull requests. Print mode (`claude -p`) doesn't write `history.jsonl` or `~/.claude.json` project entries, so those parts are covered only by the Pester tests.

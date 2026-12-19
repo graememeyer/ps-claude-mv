@@ -1,0 +1,48 @@
+name: E2E
+
+# Runs the real Claude Code CLI, so it uses the CLAUDE_CODE_OAUTH_TOKEN secret.
+# Never runs on pull requests, so the secret is not exposed to outside changes.
+on:
+  push:
+    branches: [main]
+    paths: ['ClaudeMv/**', 'tests/e2e.ps1', '.github/workflows/e2e.yml']
+  schedule:
+    - cron: '0 6 1 * *'   # 06:00 UTC on the 1st of each month: catches Claude Code changes
+  workflow_dispatch:
+
+concurrency: e2e
+
+jobs:
+  e2e:
+    name: E2E (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Claude Code (macOS/Linux)
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Claude Code (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://claude.ai/install.ps1 | iex
+          Join-Path $HOME '.local' 'bin' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Run end-to-end test
+        shell: pwsh
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if (-not $env:CLAUDE_CODE_OAUTH_TOKEN) { throw 'Add the CLAUDE_CODE_OAUTH_TOKEN repository secret to run this test.' }
+          "PowerShell $($PSVersionTable.PSVersion), Claude Code $(claude --version)"
+          # 'haiku' is Claude Code's alias for the latest Haiku, so new model generations are picked up automatically
+          ./tests/e2e.ps1 -Model haiku
