@@ -4,15 +4,18 @@ Move or rename a project folder without losing its Claude Code conversation hist
 
 Claude Code keeps each project's history in `~/.claude/projects/<encoded-path>/`. If you rename or move the folder, `claude --resume` stops finding it. `Move-ClaudeProject` (aliases `claude-mv` and `Rename-ClaudeProject`) moves the folder and migrates everything that refers to it.
 
-Requires **PowerShell 7.5+** on Windows, macOS or Linux. Checked against Claude Code 2.1.341 on Windows (December 2026). The tests also run on macOS and Linux in CI, but the tool hasn't been used against a real Claude install on those yet.
+Requires **PowerShell 7.5+** on Windows, macOS or Linux. An end-to-end test against the real Claude Code CLI runs on all three in CI.
 
 ## Install
 
-Copy the `ClaudeMv` folder into a folder on your `$env:PSModulePath`, for example `~\Documents\PowerShell\Modules\ClaudeMv`. Or import it directly:
+From the [PowerShell Gallery](https://www.powershellgallery.com/packages/ClaudeMv):
 
 ```powershell
-Import-Module C:\path\to\ClaudeMv
+Install-PSResource ClaudeMv        # or: Install-Module ClaudeMv
+Update-PSResource ClaudeMv         # later, to update
 ```
+
+Or copy the `ClaudeMv` folder into a folder on your `$env:PSModulePath`, or import it directly with `Import-Module C:\path\to\ClaudeMv`.
 
 ## Use
 
@@ -88,3 +91,14 @@ $env:CLAUDE_CODE_OAUTH_TOKEN = '...'   # from `claude setup-token`, or set ANTHR
 ```
 
 `.github/workflows/e2e.yml` runs it on all three OSes on pushes to `main` that change the module, monthly, and on demand. It needs a `CLAUDE_CODE_OAUTH_TOKEN` repository secret and never runs on pull requests. Print mode (`claude -p`) doesn't write `history.jsonl` or `~/.claude.json` project entries, so those parts are covered only by the Pester tests.
+
+## Releasing
+
+1. Bump `ModuleVersion` in `ClaudeMv/ClaudeMv.psd1` and push.
+2. `gh release create v<version> --generate-notes`
+
+`.github/workflows/publish.yml` checks the tag matches `ModuleVersion`, runs the Pester tests and publishes to the PowerShell Gallery using the `NUGETAPIKEY` repository secret.
+
+## License
+
+[MIT](LICENSE)

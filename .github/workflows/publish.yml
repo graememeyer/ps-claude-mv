@@ -1,0 +1,48 @@
+name: Publish
+
+# Publishes ClaudeMv to the PowerShell Gallery when a GitHub release is published.
+# The release tag must match ModuleVersion in ClaudeMv/ClaudeMv.psd1 (e.g. v1.2.0 for 1.2.0).
+# To release: bump ModuleVersion, push, then:  gh release create v1.2.0 --generate-notes
+on:
+  release:
+    types: [published]
+  workflow_dispatch:   # republish-safe: skips if this version is already on the Gallery
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check version
+        id: version
+        shell: pwsh
+        run: |
+          $manifest = Test-ModuleManifest ./ClaudeMv/ClaudeMv.psd1
+          $version = $manifest.Version.ToString()
+          $tag = '${{ github.event.release.tag_name }}'
+          if ($tag -and $tag.TrimStart('v') -ne $version) { throw "Release tag $tag does not match ModuleVersion $version." }
+          $published = Find-PSResource ClaudeMv -Version $version -Repository PSGallery -ErrorAction SilentlyContinue
+          "Module version $version; already on the Gallery: $([bool]$published)"
+          "skip=$([bool]$published)".ToLower() | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
+      - name: Run Pester
+        if: steps.version.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          Import-Module Pester -MinimumVersion 5.0
+          $config = New-PesterConfiguration
+          $config.Run.Path = './tests'
+          $config.Run.Exit = $true
+          Invoke-Pester -Configuration $config
+
+      - name: Publish to PowerShell Gallery
+        if: steps.version.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          NUGETAPIKEY: ${{ secrets.NUGETAPIKEY }}
+        run: |
+          if (-not $env:NUGETAPIKEY) { throw 'Add the NUGETAPIKEY repository secret to publish.' }
+          Publish-PSResource -Path ./ClaudeMv -Repository PSGallery -ApiKey $env:NUGETAPIKEY
+          "Published: https://www.powershellgallery.com/packages/ClaudeMv"
